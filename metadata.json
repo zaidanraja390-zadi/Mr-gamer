@@ -1,0 +1,6 @@
+{
+  "name": "Blaze Zone",
+  "description": "Tactical battle royale survival shooter with parachute drop, dynamic loot, shrinking safe zone, character skills, armory, and cloud progression.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

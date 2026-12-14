@@ -1,0 +1,192 @@
+{
+  "entities": {
+    "SurvivorProfile": {
+      "title": "SurvivorProfile",
+      "description": "Cloud-backed survivor profile, currency, rank, unlocked roster, skins, and career stats.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this survivor profile."
+        },
+        "callsign": {
+          "type": "string",
+          "description": "Player display callsign (3-20 characters)."
+        },
+        "rankPoints": {
+          "type": "integer",
+          "description": "Competitive ranked points determining tier."
+        },
+        "gold": {
+          "type": "integer",
+          "description": "Soft currency earned from matches and pass tiers."
+        },
+        "diamonds": {
+          "type": "integer",
+          "description": "Premium currency earned from achievements and pass tiers."
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Total survivor experience points."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Survivor level."
+        },
+        "equippedCharacterId": {
+          "type": "string",
+          "description": "Currently active survivor operator ID."
+        },
+        "equippedWeaponId": {
+          "type": "string",
+          "description": "Primary showcase weapon ID in lobby."
+        },
+        "unlockedCharacters": {
+          "type": "array",
+          "description": "List of unlocked character IDs."
+        },
+        "unlockedSkins": {
+          "type": "array",
+          "description": "List of unlocked weapon skin IDs."
+        },
+        "equippedSkins": {
+          "type": "array",
+          "description": "List of equipped weapon:skin pairs."
+        },
+        "totalMatches": {
+          "type": "integer",
+          "description": "Total matches played."
+        },
+        "totalBooyahs": {
+          "type": "integer",
+          "description": "Total #1 Booyah victories."
+        },
+        "totalKills": {
+          "type": "integer",
+          "description": "Lifetime eliminations."
+        },
+        "totalDamage": {
+          "type": "integer",
+          "description": "Lifetime damage dealt."
+        },
+        "claimedPassTiers": {
+          "type": "array",
+          "description": "Survivor pass tier numbers already claimed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "callsign",
+        "rankPoints",
+        "gold",
+        "diamonds",
+        "xp",
+        "level",
+        "equippedCharacterId",
+        "equippedWeaponId",
+        "unlockedCharacters",
+        "unlockedSkins",
+        "equippedSkins",
+        "totalMatches",
+        "totalBooyahs",
+        "totalKills",
+        "totalDamage",
+        "claimedPassTiers",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Immutable battle royale / clash squad / lone wolf match summary.",
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["BR", "CS", "LW"],
+          "description": "Match mode code."
+        },
+        "squadType": {
+          "type": "string",
+          "enum": ["SOLO", "DUO", "SQUAD"],
+          "description": "Squad configuration."
+        },
+        "characterId": {
+          "type": "string",
+          "description": "Operator used in this match."
+        },
+        "placement": {
+          "type": "integer",
+          "description": "Final placement rank (1 = Booyah)."
+        },
+        "kills": {
+          "type": "integer",
+          "description": "Eliminations scored."
+        },
+        "damage": {
+          "type": "integer",
+          "description": "Total damage dealt."
+        },
+        "survivalSeconds": {
+          "type": "integer",
+          "description": "Duration survived in seconds."
+        },
+        "rpDelta": {
+          "type": "integer",
+          "description": "Rank points gained or lost."
+        },
+        "goldEarned": {
+          "type": "integer",
+          "description": "Gold earned from the match."
+        },
+        "xpEarned": {
+          "type": "integer",
+          "description": "XP earned from the match."
+        },
+        "booyah": {
+          "type": "boolean",
+          "description": "True if the player won #1 Booyah."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "mode",
+        "squadType",
+        "characterId",
+        "placement",
+        "kills",
+        "damage",
+        "survivalSeconds",
+        "rpDelta",
+        "goldEarned",
+        "xpEarned",
+        "booyah",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/SurvivorProfile" },
+      "description": "Per-user survivor profile, inventory, and career stats."
+    },
+    "/users/{userId}/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchRecord" },
+      "description": "Per-user match history records."
+    }
+  }
+}

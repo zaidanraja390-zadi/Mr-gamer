@@ -1,0 +1,140 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidSurvivorProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.callsign is string && data.callsign.size() >= 3 && data.callsign.size() <= 20 &&
+             data.rankPoints is int && data.rankPoints >= 0 && data.rankPoints <= 100000 &&
+             data.gold is int && data.gold >= 0 && data.gold <= 10000000 &&
+             data.diamonds is int && data.diamonds >= 0 && data.diamonds <= 10000000 &&
+             data.xp is int && data.xp >= 0 && data.xp <= 10000000 &&
+             data.level is int && data.level >= 1 && data.level <= 1000 &&
+             data.equippedCharacterId is string && data.equippedCharacterId.size() >= 1 && data.equippedCharacterId.size() <= 40 &&
+             data.equippedWeaponId is string && data.equippedWeaponId.size() >= 1 && data.equippedWeaponId.size() <= 40 &&
+             data.unlockedCharacters is list && data.unlockedCharacters.size() >= 1 && data.unlockedCharacters.size() <= 20 &&
+             data.unlockedCharacters[0] is string &&
+             data.unlockedSkins is list && data.unlockedSkins.size() <= 50 &&
+             (data.unlockedSkins.size() == 0 || data.unlockedSkins[0] is string) &&
+             data.equippedSkins is list && data.equippedSkins.size() <= 20 &&
+             (data.equippedSkins.size() == 0 || data.equippedSkins[0] is string) &&
+             data.totalMatches is int && data.totalMatches >= 0 && data.totalMatches <= 100000 &&
+             data.totalBooyahs is int && data.totalBooyahs >= 0 && data.totalBooyahs <= 100000 &&
+             data.totalKills is int && data.totalKills >= 0 && data.totalKills <= 1000000 &&
+             data.totalDamage is int && data.totalDamage >= 0 && data.totalDamage <= 100000000 &&
+             data.claimedPassTiers is list && data.claimedPassTiers.size() <= 50 &&
+             (data.claimedPassTiers.size() == 0 || data.claimedPassTiers[0] is int);
+    }
+
+    function isValidMatchRecord(data) {
+      return data.mode is string && data.mode in ['BR', 'CS', 'LW'] &&
+             data.squadType is string && data.squadType in ['SOLO', 'DUO', 'SQUAD'] &&
+             data.characterId is string && data.characterId.size() >= 1 && data.characterId.size() <= 40 &&
+             data.placement is int && data.placement >= 1 && data.placement <= 30 &&
+             data.kills is int && data.kills >= 0 && data.kills <= 30 &&
+             data.damage is int && data.damage >= 0 && data.damage <= 50000 &&
+             data.survivalSeconds is int && data.survivalSeconds >= 0 && data.survivalSeconds <= 3600 &&
+             data.rpDelta is int && data.rpDelta >= -100 && data.rpDelta <= 200 &&
+             data.goldEarned is int && data.goldEarned >= 0 && data.goldEarned <= 5000 &&
+             data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 5000 &&
+             data.booyah is bool;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'callsign', 'rankPoints', 'gold', 'diamonds', 'xp', 'level',
+                         'equippedCharacterId', 'equippedWeaponId', 'unlockedCharacters',
+                         'unlockedSkins', 'equippedSkins', 'totalMatches', 'totalBooyahs',
+                         'totalKills', 'totalDamage', 'claimedPassTiers', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'callsign', 'rankPoints', 'gold', 'diamonds', 'xp', 'level',
+                         'equippedCharacterId', 'equippedWeaponId', 'unlockedCharacters',
+                         'unlockedSkins', 'equippedSkins', 'totalMatches', 'totalBooyahs',
+                         'totalKills', 'totalDamage', 'claimedPassTiers', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidSurvivorProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidSurvivorProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time && (
+                         // Action 1: Update callsign or loadout
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'callsign', 'equippedCharacterId', 'equippedWeaponId', 'equippedSkins', 'updatedAt'
+                         ]) ||
+                         // Action 2: Shop unlock (character or skin)
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'gold', 'diamonds', 'unlockedCharacters', 'unlockedSkins',
+                           'equippedCharacterId', 'equippedWeaponId', 'equippedSkins', 'updatedAt'
+                         ]) ||
+                         // Action 3: Claim Survivor Pass tier reward
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'gold', 'diamonds', 'unlockedSkins', 'claimedPassTiers', 'updatedAt'
+                         ]) ||
+                         // Action 4: Record completed match stats & rewards
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'rankPoints', 'gold', 'xp', 'level', 'totalMatches',
+                           'totalBooyahs', 'totalKills', 'totalDamage', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+
+      match /matches/{matchId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(matchId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(userId) &&
+                         isValidId(matchId) &&
+                         incoming().keys().hasAll([
+                           'mode', 'squadType', 'characterId', 'placement', 'kills', 'damage',
+                           'survivalSeconds', 'rpDelta', 'goldEarned', 'xpEarned', 'booyah', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'mode', 'squadType', 'characterId', 'placement', 'kills', 'damage',
+                           'survivalSeconds', 'rpDelta', 'goldEarned', 'xpEarned', 'booyah', 'createdAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidMatchRecord(incoming());
+
+        allow update: if false;
+        allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(matchId);
+      }
+    }
+  }
+}
